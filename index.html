@@ -919,11 +919,11 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       o.start(t); o2.start(t); o.stop(t + .2); o2.stop(t + .2);
     },
     // Each second: one creature in a marching group of four voices.
-    tick(sec) { const P = [1, 1.18, 1.06, 1.32]; if (playClip('tick', [1, 1.04, 1.02, 1.07][sec % 4])) return; sfx.chirp(P[sec % 4], .8); },
+    tick(sec) { const P = [1, 1.18, 1.06, 1.32]; if (playClip('tick', 1, .5)) return; sfx.chirp(P[sec % 4], .8); },
     // Every full minute: a small chorus "pi-pi-po!".
-    chorus() { if (playClip('minute')) return; [[1, 0], [1.2, .11], [1.5, .22], [1.33, .36], [1.78, .5]].forEach(([p, d]) => sfx.chirp(p, 1.1, d)); },
+    chorus() { if (playClip('minute', 1, .8)) return; [[1, 0], [1.2, .11], [1.5, .22], [1.33, .36], [1.78, .5]].forEach(([p, d]) => sfx.chirp(p, 1.1, d)); },
     // Last ten seconds: excited double chirps that climb.
-    hurry(left) { if (playClip('hurry') || playClip('tick', 1.12 + (10 - left) * .02)) return; const p = 1.2 + (10 - left) * .07; sfx.chirp(p, 1.4); sfx.chirp(p * 1.25, 1.2, .12); },
+    hurry(left) { if (playClip('hurry', 1, .8) || playClip('tick', 1.12 + (10 - left) * .02, .7)) return; const p = 1.2 + (10 - left) * .07; sfx.chirp(p, 1.4); sfx.chirp(p * 1.25, 1.2, .12); },
     // Time is up: a struck bell rung three times (inharmonic partials, long ring).
     bell() {
       if (playClip('end')) return;
