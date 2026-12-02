@@ -47,16 +47,17 @@ body {
   overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   transition: background-color .4s;
 }
-.app {
-  height: 100%; display: grid; grid-template-rows: auto 1fr; gap: 10px;
-  padding-block: 10px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  box-sizing: border-box;
-}
+.app { position: fixed; inset: 0; overflow: hidden; }
 
 /* ---------- top bar ---------- */
-.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+.bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 6; pointer-events: none;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between;
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 22px max(16px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(rgba(4,14,10,.5), rgba(4,14,10,0));
+}
+.bar > * { pointer-events: auto; }
+.title { text-shadow: 0 1px 6px rgba(0,0,0,.5); }
 .title { display: grid; gap: 2px; min-width: 0; }
 .title b { font-size: 1.2rem; font-weight: 700; letter-spacing: .04em; }
 .title .sub { color: var(--muted); font-size: .85rem; display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
@@ -86,7 +87,7 @@ body {
 .btn[disabled] { opacity: .4; pointer-events: none; }
 
 /* ---------- court ---------- */
-.court { position: relative; min-height: 0; background: var(--surround); border-radius: 4px; overflow: hidden; transition: background-color .4s; }
+.court { position: absolute; inset: 0; background: var(--surround); overflow: hidden; transition: background-color .4s; }
 .court-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .court-art .surf { fill: var(--surface); transition: fill .4s; }
 .court-art .stripes { opacity: var(--stripes); }
@@ -96,8 +97,8 @@ body {
   position: absolute; top: 0; bottom: 0; width: 50%; z-index: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1vh;
   cursor: pointer; touch-action: manipulation;
-  transition: left .7s cubic-bezier(.65,0,.35,1), background-color .2s;
-  border: 0; background: transparent; color: inherit; font: inherit; padding: 0 2%;
+  transition: left .7s cubic-bezier(.65,0,.35,1), top .7s cubic-bezier(.65,0,.35,1), background-color .2s;
+  border: 0; background: transparent; color: inherit; font: inherit; padding: 60px 2% 44px;
 }
 .side[data-pos="L"] { left: 0; }
 .side[data-pos="R"] { left: 50%; }
@@ -139,7 +140,7 @@ body {
 .tag.k-match, .moment.k-match { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(247,196,37,.25); } }
 .moment {
-  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none;
+  position: absolute; top: calc(78px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none;
   display: grid; justify-items: center; gap: 1px; padding: 6px 24px 8px; border-radius: 14px; text-align: center;
   box-shadow: 0 10px 30px rgba(0,0,0,.3); max-width: 70%;
 }
@@ -154,8 +155,28 @@ body {
   font-size: clamp(.85rem, 2.2vmin, 1.1rem); color: var(--muted);
 }
 .games b { font-family: var(--font-num); font-size: 1.9em; color: var(--ink); font-variant-numeric: tabular-nums; }
+/* countdown timer */
+.tchip {
+  position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(78px + env(safe-area-inset-top, 0px)); z-index: 4; display: inline-flex; align-items: center; gap: 8px;
+  background: var(--panel); color: var(--ink); border: 1px solid rgba(255,255,255,.2); border-radius: 999px;
+  padding: 6px 16px 6px 12px; font: 700 clamp(1.1rem, 3.2vmin, 1.6rem) var(--font-num); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.tchip svg { width: 1em; height: 1em; }
+.tchip.paused { opacity: .75; }
+.tchip.done { background: var(--alert); color: #fff; animation: ring .6s ease-in-out infinite; }
+@keyframes ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg) scale(1.05); } 75% { transform: rotate(4deg) scale(1.05); } }
+.timer { text-align: center; }
+.tdisp { font: 700 clamp(4.5rem, 20vmin, 9rem) / 1 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.tdisp.done { color: var(--alert); }
+.tbar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+.tbar i { display: block; height: 100%; width: 100%; background: var(--ball); border-radius: 99px; transform-origin: left; transition: transform .25s linear; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.presets .btn { padding: 14px 8px; font-size: 1.1rem; font-weight: 700; }
+.presets .btn[aria-pressed="true"] { border-color: var(--ball); background: color-mix(in srgb, var(--ball) 18%, transparent); }
+.timer .row { justify-content: center; }
+.timer .big { min-width: 130px; padding: 14px; font-size: 1.15rem; }
 .pill {
-  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; pointer-events: none;
+  position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 3; pointer-events: none;
   background: var(--panel); padding: 6px 18px; border-radius: 999px; white-space: nowrap;
   font-weight: 600; font-size: clamp(.85rem, 2.2vmin, 1.15rem); max-width: 90%; overflow: hidden; text-overflow: ellipsis;
 }
@@ -292,6 +313,18 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
 .summary { grid-column: 1 / -1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 12px 16px; line-height: 1.7; text-align: left; }
 .summary b { color: var(--ball); }
 
+/* Portrait (e.g. iPad mini upright): the court turns 90°, teams play top and bottom. */
+@media (orientation: portrait) {
+  .court-art { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; width: 100dvh; transform: translate(-50%, -50%) rotate(90deg); }
+  .side { width: 100%; height: 50%; left: 0 !important; padding: 0 4%; gap: .8vh; }
+  .side[data-pos="L"] { top: 0; padding-top: 110px; }
+  .side[data-pos="R"] { top: 50%; padding-bottom: 50px; }
+  .score { font-size: calc(min(21vh, 34vw) * var(--score-scale)); }
+  .avatar { width: calc(clamp(40px, 7vmin, 70px) * var(--name-scale)); height: calc(clamp(40px, 7vmin, 70px) * var(--name-scale)); }
+  .moment { top: auto; bottom: 50%; transform: translate(-50%, 50%); }
+  @keyframes dropIn { from { opacity: 0; transform: translate(-50%, 40%) scale(.9); } }
+  .tchip { top: calc(118px + env(safe-area-inset-top, 0px)); }
+}
 @media (max-width: 760px) {
   .btn { padding: 8px 11px; font-size: .85rem; }
   .bug { font-size: 1rem; }
@@ -320,12 +353,13 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
       <button class="btn" id="undo" type="button">復原</button>
       <button class="btn" id="mute" type="button">音效：開</button>
       <button class="btn" id="setup" type="button">設定</button>
+      <button class="btn" id="timerBtn" type="button">計時器</button>
       <button class="btn" id="fs" type="button">全螢幕</button>
     </div>
   </header>
 
   <main class="court" id="court">
-    <svg class="court-art" viewBox="3.2 2.2 30.17 13.89" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="court-art" viewBox="5.1 2.45 26.37 13.39" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <filter id="grain" x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="3.2" numOctaves="2" seed="7" result="n"/>
@@ -388,6 +422,7 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
       <div class="games"><span>局數</span><b>0</b></div>
     </button>
     <div class="moment" id="moment" hidden><small id="momentEn"></small><b id="momentTxt"></b></div>
+    <button class="tchip" id="tchip" type="button" hidden aria-label="打開計時器"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="5.8"/><path d="M8 6v3.2l2 1.3M6 1.5h4"/></svg><span id="tchipTxt">1:00</span></button>
     <div class="pill" id="pill" aria-live="polite"></div>
     <div class="banner" id="banner" hidden><div id="bannerTxt">交換場地</div></div>
   </main>
@@ -424,6 +459,28 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
     <div class="row" style="justify-content:center">
       <button class="btn" type="button" id="homePlayers">設定選手與外觀</button>
       <button class="btn" type="button" id="homeDemo">觀看搶七示範</button>
+    </div>
+  </div>
+</div>
+
+<!-- countdown timer -->
+<div class="modal" id="timerModal" hidden>
+  <div class="card timer">
+    <p class="eyebrow">計時器</p>
+    <div class="tdisp" id="tdisp" aria-live="polite">1:00</div>
+    <div class="tbar"><i id="tbar"></i></div>
+    <div class="presets">
+      <button class="btn" type="button" data-min="1">1 分鐘</button>
+      <button class="btn" type="button" data-min="15">15 分鐘</button>
+      <button class="btn" type="button" data-min="20">20 分鐘</button>
+    </div>
+    <div class="row">
+      <button class="btn" type="button" id="tReset">重設</button>
+      <button class="btn primary big" type="button" id="tGo">開始</button>
+    </div>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <label class="check"><input type="checkbox" id="tChirp" checked>計時中播放小精靈音效</label>
+      <button class="btn" type="button" id="tHide">收起，回到計分</button>
     </div>
   </div>
 </div>
@@ -825,6 +882,34 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     },
     alert(rank) { const n = rank >= 3 ? [659, 880, 659, 880] : [587, 784]; n.forEach((f, i) => tone(f, .55 + i * .13, .22, 'sine', rank >= 3 ? .06 : .045)); },
     undo() { tone(523, 0, .15, 'sine', .12); tone(392, .08, .2, 'sine', .12); },
+    // Little-creature chirp: a quick rising "pyu" with a bright overtone, original sound in a cute game-like style.
+    chirp(pitch = 1, vol = 1, delay = 0) {
+      const a = on(); if (!a) return; const t = a.currentTime + delay;
+      const o = a.createOscillator(), o2 = a.createOscillator(); o.type = 'sine'; o2.type = 'triangle';
+      const f = 1250 * pitch;
+      o.frequency.setValueAtTime(f * .8, t); o.frequency.exponentialRampToValueAtTime(f * 1.55, t + .045); o.frequency.exponentialRampToValueAtTime(f * 1.2, t + .1);
+      o2.frequency.setValueAtTime(f * 1.6, t); o2.frequency.exponentialRampToValueAtTime(f * 3.1, t + .045); o2.frequency.exponentialRampToValueAtTime(f * 2.4, t + .1);
+      o.connect(env(a, t, .05 * vol, .008, .11)); o2.connect(env(a, t, .012 * vol, .008, .08));
+      o.start(t); o2.start(t); o.stop(t + .2); o2.stop(t + .2);
+    },
+    // Each second: one creature in a marching group of four voices.
+    tick(sec) { const P = [1, 1.18, 1.06, 1.32]; sfx.chirp(P[sec % 4], .8); },
+    // Every full minute: a small chorus "pi-pi-po!".
+    chorus() { [[1, 0], [1.2, .11], [1.5, .22], [1.33, .36], [1.78, .5]].forEach(([p, d]) => sfx.chirp(p, 1.1, d)); },
+    // Last ten seconds: excited double chirps that climb.
+    hurry(left) { const p = 1.2 + (10 - left) * .07; sfx.chirp(p, 1.4); sfx.chirp(p * 1.25, 1.2, .12); },
+    // Time is up: a struck bell rung three times (inharmonic partials, long ring).
+    bell() {
+      const a = on(); if (!a) return;
+      [0, .75, 1.5, 2.25].forEach((d, k) => {
+        const t = a.currentTime + d;
+        [[1, .22], [2.0, .12], [2.76, .09], [5.4, .05], [8.93, .025]].forEach(([r, v]) => {
+          const o = a.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(880 * r, t);
+          o.connect(env(a, t, v * (k === 3 ? 1.1 : 1), .003, k === 3 ? 3 : 1.4 / Math.sqrt(r))); o.start(t); o.stop(t + 3.2);
+        });
+        burst(a, t, { freq: 4000, q: 2, peak: .05, decay: .01 });
+      });
+    },
     coinFlip() {
       tone(2900, 0, .45, 'sine', .08); tone(4350, 0, .3, 'sine', .04);
       for (let i = 0; i < 9; i++) tone(2400 + (i % 2) * 300, .12 + i * .14, .05, 'sine', .015);
@@ -1074,7 +1159,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   });
   document.addEventListener('keydown', e => {
-    if (!$('#setupModal').hidden || !$('#tossModal').hidden || !$('#homeModal').hidden) return;
+    if (!$('#setupModal').hidden || !$('#tossModal').hidden || !$('#homeModal').hidden || !$('#timerModal').hidden) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       const el = sides.find(s => s.dataset.pos === (e.key === 'ArrowLeft' ? 'L' : 'R'));
       if (el) { e.preventDefault(); addPoint(+el.dataset.team); }
@@ -1258,6 +1343,59 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     summary();
   });
   $('#tossSkip').addEventListener('click', () => { st.tossed = true; save(); tossModal.hidden = true; render(); });
+
+  /* ---------- countdown timer (1 / 15 / 20 minutes) ---------- */
+  const timerModal = $('#timerModal');
+  const TM = { dur: 60000, left: 60000, endAt: null, done: false, lastSec: null };
+  try { const t = JSON.parse(localStorage.getItem('tennis-timer-v1')); if (t && t.dur) Object.assign(TM, t, { lastSec: null }); } catch (e) {}
+  if (!st.cfg.timerChirp && st.cfg.timerChirp !== false) st.cfg.timerChirp = true;
+  const saveTM = () => { try { localStorage.setItem('tennis-timer-v1', JSON.stringify({ dur: TM.dur, left: TM.left, endAt: TM.endAt, done: TM.done })); } catch (e) {} };
+  const tFmt = ms => { const s = Math.ceil(Math.max(0, ms) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const tLeft = () => TM.endAt ? Math.max(0, TM.endAt - Date.now()) : TM.left;
+  function drawTimer() {
+    const left = tLeft(), running = !!TM.endAt;
+    $('#tdisp').textContent = tFmt(left); $('#tdisp').classList.toggle('done', TM.done);
+    $('#tbar').style.transform = 'scaleX(' + (left / TM.dur) + ')';
+    $('#tGo').textContent = TM.done ? '再計一次' : running ? '暫停' : (left < TM.dur ? '繼續' : '開始');
+    timerModal.querySelectorAll('[data-min]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.min * 60000 === TM.dur));
+    const chip = $('#tchip'), active = running || TM.done || left < TM.dur;
+    chip.hidden = !active || !timerModal.hidden;
+    $('#tchipTxt').textContent = TM.done ? '時間到' : tFmt(left);
+    chip.classList.toggle('paused', !running && !TM.done); chip.classList.toggle('done', TM.done);
+  }
+  function timerTick() {
+    if (!TM.endAt) return;
+    const left = tLeft(), sec = Math.ceil(left / 1000);
+    if (left <= 0) {
+      TM.endAt = null; TM.left = 0; TM.done = true; saveTM();
+      sfx.bell(); flashBanner('時間到！'); drawTimer(); return;
+    }
+    if (sec !== TM.lastSec && TM.lastSec !== null && st.cfg.timerChirp) {
+      if (sec <= 10) sfx.hurry(sec);
+      else if (sec % 60 === 0) sfx.chorus();
+      else sfx.tick(sec);
+    }
+    TM.lastSec = sec; drawTimer();
+  }
+  setInterval(timerTick, 200);
+  function setPreset(min) { TM.dur = min * 60000; TM.left = TM.dur; TM.endAt = null; TM.done = false; TM.lastSec = null; saveTM(); drawTimer(); }
+  timerModal.querySelectorAll('[data-min]').forEach(b => b.addEventListener('click', () => { ctx(); setPreset(+b.dataset.min); }));
+  $('#tGo').addEventListener('click', () => {
+    ctx();
+    if (TM.done) { TM.left = TM.dur; TM.done = false; }
+    if (TM.endAt) { TM.left = tLeft(); TM.endAt = null; }
+    else { TM.endAt = Date.now() + TM.left; TM.lastSec = Math.ceil(TM.left / 1000); if (st.cfg.timerChirp) sfx.chorus(); }
+    saveTM(); drawTimer();
+  });
+  $('#tReset').addEventListener('click', () => setPreset(TM.dur / 60000));
+  $('#tChirp').addEventListener('change', e => { st.cfg.timerChirp = e.target.checked; save(); });
+  const openTimer = () => { ctx(); $('#tChirp').checked = st.cfg.timerChirp !== false; timerModal.hidden = false; drawTimer(); };
+  const hideTimer = () => { timerModal.hidden = true; drawTimer(); };
+  $('#timerBtn').addEventListener('click', openTimer);
+  $('#tHide').addEventListener('click', hideTimer);
+  timerModal.addEventListener('click', e => { if (e.target === timerModal) hideTimer(); });
+  $('#tchip').addEventListener('click', () => { if (TM.done) { setPreset(TM.dur / 60000); } openTimer(); });
+  drawTimer();
 
   /* ---------- home menu: tie-break on its own, or a full match ---------- */
   const homeModal = $('#homeModal');
