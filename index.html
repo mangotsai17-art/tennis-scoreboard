@@ -270,9 +270,10 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
 
 /* home menu */
 #homeModal { background: color-mix(in srgb, var(--card) 70%, rgba(6,18,30,.6)); }
-.home { width: min(860px, 100%); text-align: center; gap: 20px; }
+.home { width: min(1040px, 100%); text-align: center; gap: 20px; }
 .home h1 { margin: 0; font-size: clamp(1.6rem, 4.5vmin, 2.4rem); letter-spacing: .06em; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; text-align: left; }
+.mode .presets .btn { padding: 12px 4px; font-size: 1rem; }
 .mode { display: grid; gap: 12px; align-content: start; padding: 22px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); }
 .mode .ico { font-family: var(--font-num); font-weight: 700; font-size: clamp(3rem, 9vmin, 4.6rem); line-height: 1; color: var(--ball); font-variant-numeric: tabular-nums; }
 .mode .ico small { font-size: .45em; color: var(--muted); margin-left: 8px; }
@@ -455,6 +456,16 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
         <button class="linkbtn" type="button" id="homeFormat">更改賽制</button>
         <button class="btn primary go" type="button" data-go="match">開始比賽</button>
       </div>
+      <div class="mode">
+        <div class="ico" id="homeTimerIco">20:00</div>
+        <h3>計時器</h3>
+        <p>熱身、休息或練習計時。計時中有音效，時間到會響鈴。</p>
+        <div class="presets">
+          <button class="btn" type="button" data-hmin="1">1 分</button>
+          <button class="btn" type="button" data-hmin="15">15 分</button>
+          <button class="btn" type="button" data-hmin="20">20 分</button>
+        </div>
+      </div>
     </div>
     <div class="row" style="justify-content:center">
       <button class="btn" type="button" id="homePlayers">設定選手與外觀</button>
@@ -479,7 +490,7 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
       <button class="btn primary big" type="button" id="tGo">開始</button>
     </div>
     <div class="row" style="justify-content:space-between;align-items:center">
-      <label class="check"><input type="checkbox" id="tChirp" checked>計時中播放小精靈音效</label>
+      <label class="check"><input type="checkbox" id="tChirp" checked>計時中播放音效</label>
       <button class="btn" type="button" id="tHide">收起，回到計分</button>
     </div>
   </div>
@@ -793,7 +804,22 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       const ch = noise.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     }
     if (ac.state === 'suspended') ac.resume();
+    loadClips();
     return ac;
+  }
+  // Optional sound files placed next to the page in sounds/. When a file is missing, the built-in synth sound is used.
+  const CLIPS = { tick: 'sounds/timer-tick.mp3', minute: 'sounds/timer-minute.mp3', hurry: 'sounds/timer-hurry.mp3', end: 'sounds/timer-end.mp3' };
+  const clipBuf = {}; let clipsLoading = false;
+  function loadClips() {
+    if (clipsLoading || !ac) return; clipsLoading = true;
+    for (const [k, u] of Object.entries(CLIPS))
+      fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).then(buf => { clipBuf[k] = buf; }).catch(() => {});
+  }
+  function playClip(k, rate = 1, vol = 1) {
+    const a = on(); if (!a || !clipBuf[k]) return false;
+    const src = a.createBufferSource(), g = a.createGain();
+    src.buffer = clipBuf[k]; src.playbackRate.value = rate; g.gain.value = vol;
+    src.connect(g).connect(out); src.start(); return true;
   }
   const on = () => { const a = ctx(); return a && !st.muted ? a : null; };
   function env(a, t, peak, attack, decay, dest = out) {
@@ -893,13 +919,14 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       o.start(t); o2.start(t); o.stop(t + .2); o2.stop(t + .2);
     },
     // Each second: one creature in a marching group of four voices.
-    tick(sec) { const P = [1, 1.18, 1.06, 1.32]; sfx.chirp(P[sec % 4], .8); },
+    tick(sec) { const P = [1, 1.18, 1.06, 1.32]; if (playClip('tick', [1, 1.04, 1.02, 1.07][sec % 4])) return; sfx.chirp(P[sec % 4], .8); },
     // Every full minute: a small chorus "pi-pi-po!".
-    chorus() { [[1, 0], [1.2, .11], [1.5, .22], [1.33, .36], [1.78, .5]].forEach(([p, d]) => sfx.chirp(p, 1.1, d)); },
+    chorus() { if (playClip('minute')) return; [[1, 0], [1.2, .11], [1.5, .22], [1.33, .36], [1.78, .5]].forEach(([p, d]) => sfx.chirp(p, 1.1, d)); },
     // Last ten seconds: excited double chirps that climb.
-    hurry(left) { const p = 1.2 + (10 - left) * .07; sfx.chirp(p, 1.4); sfx.chirp(p * 1.25, 1.2, .12); },
+    hurry(left) { if (playClip('hurry') || playClip('tick', 1.12 + (10 - left) * .02)) return; const p = 1.2 + (10 - left) * .07; sfx.chirp(p, 1.4); sfx.chirp(p * 1.25, 1.2, .12); },
     // Time is up: a struck bell rung three times (inharmonic partials, long ring).
     bell() {
+      if (playClip('end')) return;
       const a = on(); if (!a) return;
       [0, .75, 1.5, 2.25].forEach((d, k) => {
         const t = a.currentTime + d;
@@ -1390,7 +1417,8 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   $('#tReset').addEventListener('click', () => setPreset(TM.dur / 60000));
   $('#tChirp').addEventListener('change', e => { st.cfg.timerChirp = e.target.checked; save(); });
   const openTimer = () => { ctx(); $('#tChirp').checked = st.cfg.timerChirp !== false; timerModal.hidden = false; drawTimer(); };
-  const hideTimer = () => { timerModal.hidden = true; drawTimer(); };
+  let timerFromHome = false;
+  const hideTimer = () => { timerModal.hidden = true; drawTimer(); if (timerFromHome) { timerFromHome = false; openHome(); } };
   $('#timerBtn').addEventListener('click', openTimer);
   $('#tHide').addEventListener('click', hideTimer);
   timerModal.addEventListener('click', e => { if (e.target === timerModal) hideTimer(); });
@@ -1410,6 +1438,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       (M.sets > 1 ? ' · 決勝盤' + (c.final === 'mtb' ? '打搶十' : '6:6 搶七') : '');
     const S = sim(st.pts), going = st.pts.length > 0 && S.winner === null;
     $('#resume').hidden = !going;
+    $('#homeTimerIco').textContent = TM.endAt || TM.left < TM.dur ? tFmt(tLeft()) : tFmt(TM.dur);
     if (going) $('#resumeTxt').textContent = '進行中：' + FORMATS[fmt()].label + '，' + teamName(0) + ' 對 ' + teamName(1);
     homeModal.hidden = false;
   }
@@ -1431,6 +1460,9 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   $('#homePlayers').addEventListener('click', () => openSetup('players', true));
   $('#homeDemo').addEventListener('click', () => { homeModal.hidden = true; startDemo(); });
   $('#homeBtn').addEventListener('click', () => { ctx(); openHome(); });
+  homeModal.querySelectorAll('[data-hmin]').forEach(b => b.addEventListener('click', () => {
+    homeModal.hidden = true; timerFromHome = true; setPreset(+b.dataset.hmin); openTimer();
+  }));
 
   /* keep the tablet screen awake */
   async function wake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {} }
