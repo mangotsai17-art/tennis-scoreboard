@@ -877,18 +877,44 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const ch = noise.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === 'suspended') ac.resume();
+    // iPad/iPhone can leave the context 'suspended' or 'interrupted' (notification, app switch, Control Center).
+    if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
     loadClips();
     return ac;
   }
   // Optional sound files placed next to the page in sounds/. When a file is missing, the built-in synth sound is used.
   const CLIPS = { tick: 'sounds/timer-tick.mp3', minute: 'sounds/timer-minute.mp3', hurry: 'sounds/timer-hurry.mp3', end: 'sounds/timer-end.mp3' };
-  const clipBuf = {}; let clipsLoading = false;
-  function loadClips() {
-    if (clipsLoading || !ac) return; clipsLoading = true;
-    for (const [k, u] of Object.entries(CLIPS))
-      fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).then(buf => { clipBuf[k] = buf; }).catch(() => {});
+  // Files are downloaded as soon as the page opens (no tap needed), then decoded once audio is allowed.
+  // A failed download is retried on the next tap instead of being given up for good.
+  const clipBuf = {}, clipBytes = {}, clipBusy = {}, clipMissing = {};
+  function fetchClips() {
+    for (const [k, u] of Object.entries(CLIPS)) {
+      if (clipBytes[k] || clipBuf[k] || clipBusy[k] || clipMissing[k]) continue;
+      clipBusy[k] = true;
+      fetch(u).then(r => { if (r.status === 404) { clipMissing[k] = true; throw 0; } return r.ok ? r.arrayBuffer() : Promise.reject(); })
+        .then(b => { clipBytes[k] = b; clipBusy[k] = false; loadClips(); })
+        .catch(() => { clipBusy[k] = false; });
+    }
   }
+  function loadClips() {
+    fetchClips();
+    if (!ac) return;
+    for (const k of Object.keys(CLIPS)) {
+      const bytes = clipBytes[k]; if (!bytes || clipBuf[k]) continue;
+      clipBytes[k] = null;
+      const done = buf => { clipBuf[k] = buf; }, fail = () => { clipBytes[k] = null; };
+      try { const p = ac.decodeAudioData(bytes, done, fail); if (p && p.then) p.then(done, fail); } catch (e) { fail(); }
+    }
+  }
+  fetchClips();
+  // iOS 17+: play web audio even when the device is in silent mode.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  // Wake audio back up whenever the page comes back or is touched.
+  const revive = () => { if (ac) ctx(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revive(); });
+  addEventListener('pageshow', revive); addEventListener('focus', revive);
+  document.addEventListener('pointerdown', revive, true);
+  window.__tsAudio = () => ({ state: ac && ac.state, loaded: Object.keys(clipBuf).sort(), missing: Object.keys(clipMissing) });
   function playClip(k, rate = 1, vol = 1) {
     const a = on(); if (!a || !clipBuf[k]) return false;
     const src = a.createBufferSource(), g = a.createGain();
@@ -1476,8 +1502,10 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       sfx.bell(); flashBanner('時間到！'); drawTimer(); return;
     }
     if (sec !== TM.lastSec && TM.lastSec !== null && st.cfg.timerChirp) {
+      // If the page was busy and seconds were skipped, still play the minute song when a full minute was crossed.
+      const crossedMinute = Math.floor((TM.lastSec - 1) / 60) > Math.floor((sec - 1) / 60) || sec % 60 === 0;
       if (sec <= 10) sfx.hurry(sec);
-      else if (sec % 60 === 0) sfx.chorus();
+      else if (crossedMinute) sfx.chorus();
       else sfx.tick(sec);
     }
     TM.lastSec = sec; drawTimer();
@@ -1489,7 +1517,14 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     ctx();
     if (TM.done) { TM.left = TM.dur; TM.done = false; }
     if (TM.endAt) { TM.left = tLeft(); TM.endAt = null; }
-    else { TM.endAt = Date.now() + TM.left; TM.lastSec = Math.ceil(TM.left / 1000); if (st.cfg.timerChirp) sfx.chorus(); }
+    else {
+      TM.endAt = Date.now() + TM.left; TM.lastSec = Math.ceil(TM.left / 1000);
+      if (st.cfg.timerChirp) {
+        let tries = 0;
+        const go = () => { if (clipBuf.minute || clipMissing.minute || tries++ > 33) sfx.chorus(); else setTimeout(go, 60); };
+        go();
+      }
+    }
     saveTM(); drawTimer();
   });
   $('#tReset').addEventListener('click', () => setPreset(TM.dur / 60000));
