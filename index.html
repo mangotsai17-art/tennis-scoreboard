@@ -316,6 +316,21 @@ input[type=color] { width: 44px; height: 32px; border: 0; background: none; padd
 .champ { align-self: center; text-align: center; display: grid; gap: 6px; justify-items: center; padding: 18px; border-radius: 16px; background: rgba(247,196,37,.1); border: 1px solid rgba(247,196,37,.5); }
 .champ svg { width: 64px; }
 .champ b { font-size: 1.3rem; }
+.rot { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 22px; align-items: start; }
+.stand { position: sticky; top: 0; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px; }
+.stand h3 { margin: 0 0 8px; font-size: 1rem; }
+.stand table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stand th { font-size: .75rem; color: var(--muted); font-weight: 600; text-align: right; padding: 4px 6px; }
+.stand td { text-align: right; padding: 6px; border-top: 1px solid rgba(255,255,255,.08); font-family: var(--font-num); font-size: 1.05rem; }
+.stand th:nth-child(2), .stand td:nth-child(2) { text-align: left; font-family: var(--font-text); font-size: .95rem; font-weight: 600; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stand tr.lead td { color: var(--gold); }
+.stand .champ { margin-bottom: 12px; padding: 12px; }
+.stand .champ svg { width: 44px; }
+.rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.round { display: grid; gap: 10px; align-content: start; }
+.round h3 { margin: 0; font-size: .85rem; letter-spacing: .2em; color: var(--muted); }
+.round .rest { font-size: .85rem; color: var(--muted); }
+@media (max-width: 760px) { .rot { grid-template-columns: 1fr; } .stand { position: static; } }
 .bsetup { margin: 0 auto; width: min(620px, 100%); display: grid; gap: 16px; }
 textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.6; }
 .berr { color: var(--alert) !important; font-weight: 700; }
@@ -503,8 +518,8 @@ textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1
       </div>
       <div class="mode">
         <div class="ico" id="homeBrIco">8<small>強</small></div>
-        <h3>淘汰賽程</h3>
-        <p id="homeBrTxt">輸入名單自動抽籤排出對戰表，每場打搶七，勝者自動晉級。</p>
+        <h3>賽程安排</h3>
+        <p id="homeBrTxt">Change Partner：每輪換隊友、換對手的雙打積分賽；也能排淘汰賽。每場打搶七。</p>
         <button class="btn primary go" type="button" id="homeBracket">打開賽程表</button>
       </div>
     </div>
@@ -549,16 +564,24 @@ textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1
   <div class="bbody">
     <form class="bsetup" id="bSetup" autocomplete="off" hidden>
       <div class="field"><label for="bName">賽事名稱</label><input type="text" id="bName" maxlength="30" placeholder="例如：12 月搶七挑戰賽"></div>
-      <div class="field"><span class="legend">單打／雙打</span>
-        <div class="seg"><label><input type="radio" name="bmode" value="s" checked>單打</label><label><input type="radio" name="bmode" value="d">雙打</label></div>
+      <div class="field"><span class="legend">賽程方式</span>
+        <div class="seg">
+          <label><input type="radio" name="btype" value="rot" checked>Change Partner（雙打）</label>
+          <label><input type="radio" name="btype" value="ko">淘汰賽</label>
+        </div>
       </div>
+      <p class="note" id="bRotNote" hidden>每輪都換不同隊友、不同對手，每場打完兩位隊友都拿到這場的勝場與得分，最後依勝場、淨分排名。8 人共 7 輪，每人和其他 7 人剛好各搭檔一次。</p>
+      <div class="field" id="bModeField"><span class="legend">單打／雙打</span>
+        <div class="seg"><label><input type="radio" name="bmode" value="d" checked>雙打</label><label><input type="radio" name="bmode" value="s">單打</label></div>
+      </div>
+      <div class="field" id="bRoundsField" hidden><label for="bRounds">要打幾輪</label><select id="bRounds"></select></div>
       <div class="field"><span class="legend">每場賽制</span>
         <div class="seg"><label><input type="radio" name="bfmt" value="tb7" checked>搶七</label><label><input type="radio" name="bfmt" value="tb10">搶十</label></div>
       </div>
       <div class="field"><label for="bEntries" id="bEntriesLab">參賽名單（每行一位，2～32 位）</label>
         <textarea id="bEntries" rows="8"></textarea>
       </div>
-      <label class="check"><input type="checkbox" id="bShuffle" checked>隨機抽籤（不勾則照名單順序當種子排位）</label>
+      <label class="check"><input type="checkbox" id="bShuffle" checked><span id="bShuffleLab">隨機抽籤（不勾則照名單順序當種子排位）</span></label>
       <p class="berr" id="bErr" hidden></p>
       <div class="row">
         <button class="btn" type="button" id="bCancel">取消</button>
@@ -1573,17 +1596,108 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     }
     return R;
   }
+  /* Rotating partners (doubles): every round new partners and new opponents. */
+  // 8 players: perfect schedule, each pair partners exactly once and faces each other exactly twice over 7 rounds.
+  const WH8 = [[[[0,1],[2,3]],[[4,5],[6,7]]],[[[0,2],[4,6]],[[1,3],[5,7]]],[[[0,3],[4,7]],[[1,2],[5,6]]],[[[0,4],[1,5]],[[2,6],[3,7]]],
+               [[[0,5],[2,7]],[[1,4],[3,6]]],[[[0,6],[3,5]],[[1,7],[2,4]]],[[[0,7],[1,6]],[[2,5],[3,4]]]];
+  const rotFull = n => n === 8 ? 7 : (n % 2 ? n : n - 1);
+  function makeRotation(name, entries, fmtv, shuffle, rounds) {
+    const list = entries.slice();
+    if (shuffle) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    const n = list.length, R = [];
+    if (n === 8) for (let r = 0; r < rounds; r++) R.push({ matches: WH8[r], rest: [] });
+    else {
+      // Greedy: whoever has rested least rests next; then try many groupings and keep the one with the fewest repeat partners/opponents.
+      const pc = {}, oc = {}, rc = Array(n).fill(0), k = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+      for (let r = 0; r < rounds; r++) {
+        const courts = Math.floor(n / 4), restN = n - courts * 4;
+        const order = [...Array(n).keys()].sort((a, b) => rc[a] - rc[b] || Math.random() - .5);
+        const rest = order.slice(0, restN), play = order.slice(restN);
+        let best = null, bestCost = Infinity;
+        for (let t = 0; t < 600; t++) {
+          const L = play.slice().sort(() => Math.random() - .5), ms = []; let cost = 0;
+          for (let g = 0; g < courts; g++) {
+            const [a, b, c, d] = L.slice(g * 4, g * 4 + 4);
+            let pick = null, pickCost = Infinity;
+            for (const [t1, t2] of [[[a, b], [c, d]], [[a, c], [b, d]], [[a, d], [b, c]]]) {
+              let x = ((pc[k(...t1)] || 0) + (pc[k(...t2)] || 0)) * 100;
+              for (const u of t1) for (const v of t2) x += (oc[k(u, v)] || 0) * 3;
+              if (x < pickCost) { pickCost = x; pick = [t1, t2]; }
+            }
+            ms.push(pick); cost += pickCost;
+          }
+          if (cost < bestCost) { bestCost = cost; best = ms; if (!cost) break; }
+        }
+        for (const [t1, t2] of best) {
+          pc[k(...t1)] = (pc[k(...t1)] || 0) + 1; pc[k(...t2)] = (pc[k(...t2)] || 0) + 1;
+          for (const u of t1) for (const v of t2) oc[k(u, v)] = (oc[k(u, v)] || 0) + 1;
+        }
+        rest.forEach(i => rc[i]++);
+        R.push({ matches: best, rest });
+      }
+    }
+    return { type: 'rot', name, doubles: true, fmt: fmtv, entries: list, rounds: R, res: {} };
+  }
+  function rotStandings(B) {
+    const T = B.entries.map((name, i) => ({ i, name, p: 0, w: 0, l: 0, pf: 0, pa: 0 }));
+    B.rounds.forEach((rd, r) => rd.matches.forEach((mt, m) => {
+      const rs = B.res[r + '-' + m]; if (!rs) return;
+      mt.forEach((team, side) => team.forEach(i => {
+        const x = T[i]; x.p++; x.pf += rs.score[side]; x.pa += rs.score[1 - side];
+        if (rs.w === side) x.w++; else x.l++;
+      }));
+    }));
+    return T.sort((a, b) => b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || a.name.localeCompare(b.name));
+  }
+  const rotTotal = B => B.rounds.reduce((n, rd) => n + rd.matches.length, 0);
+  const rotTeam = (B, team) => team.map(i => B.entries[i]).join(' / ');
+  function renderRotation() {
+    const B = BR, S = rotStandings(B), done = Object.keys(B.res).length, total = rotTotal(B), over = done === total;
+    $('#bTitle').textContent = B.name;
+    $('#bSub').textContent = 'Change Partner・每場' + (B.fmt === 'tb10' ? '搶十' : '搶七') + '・' + B.entries.length + ' 人・' + B.rounds.length + ' 輪・已完成 ' + done + '／' + total + ' 場';
+    const live = st.bracketMatch && st.pts.length && sim(st.pts).winner === null ? st.bracketMatch : null;
+    let html = '';
+    if (live) html += '<div class="bresume"><span>進行中：<b>' + esc(teamName(0)) + '</b> 對 <b>' + esc(teamName(1)) + '</b></span><button class="btn primary" type="button" data-resume="1">繼續這場比賽</button></div>';
+    html += '<div class="rot"><div class="stand">' +
+      (over ? '<div class="champ">' + trophySvg + '<span class="eyebrow">Change Partner 冠軍</span><b class="goldtxt">' + esc(S[0].name) + '</b></div>' : '') +
+      '<h3>即時排名</h3><table><thead><tr><th>#</th><th>選手</th><th>勝</th><th>負</th><th>得分</th><th>淨分</th></tr></thead><tbody>' +
+      S.map((x, n) => '<tr class="' + (n === 0 && done ? 'lead' : '') + '"><td>' + (n + 1) + '</td><td>' + esc(x.name) + '</td><td>' + x.w + '</td><td>' + x.l + '</td><td>' + x.pf + '</td><td>' + (x.pf - x.pa > 0 ? '+' : '') + (x.pf - x.pa) + '</td></tr>').join('') +
+      '</tbody></table></div><div class="rounds">';
+    B.rounds.forEach((rd, r) => {
+      html += '<div class="round"><h3>第 ' + (r + 1) + ' 輪</h3>';
+      rd.matches.forEach((mt, m) => {
+        const key = r + '-' + m, rs = B.res[key], isLive = live && live.r === r && live.m === m;
+        const row = side => '<div class="brow ' + (rs ? (rs.w === side ? 'won' : 'lose') : '') + '"><span>' + esc(rotTeam(B, mt[side])) + '</span><b>' + (rs ? rs.score[side] : '') + '</b></div>';
+        const foot = isLive ? '<span>比賽進行中</span><button class="btn" type="button" data-resume="1">繼續</button>'
+          : rs ? '<span>✓ 已完成</span><button class="btn" type="button" data-clear="' + key + '">清除結果</button>'
+          : '<span>' + (rd.matches.length > 1 ? (m + 1) + ' 號場' : '可以開打') + '</span><button class="btn primary" type="button" data-play="' + key + '">開始比賽</button>';
+        html += '<div class="bm' + (isLive ? ' live' : rs ? '' : ' ready') + '">' + row(0) + row(1) + '<div class="bfoot">' + foot + '</div></div>';
+      });
+      if (rd.rest.length) html += '<div class="rest">輪休：' + rd.rest.map(i => esc(B.entries[i])).join('、') + '</div>';
+      html += '</div>';
+    });
+    $('#bView').innerHTML = html + '</div></div>';
+  }
   const roundName = n => n === 1 ? '決賽' : n === 2 ? '準決賽' : n === 4 ? '八強' : (n * 2) + ' 強';
   const entryName = i => i === -1 ? '輪空' : i == null ? '待定' : BR.entries[i];
   const splitTeam = e => { if (!BR.doubles) return [e, '隊友']; const p = e.split(/\s*[\/／、,，&＆]\s*/).filter(Boolean); return [p[0] || e, p[1] || '隊友']; };
   function brSetResult(bm, w, score) { if (!BR) return; BR.res[bm.r + '-' + bm.m] = { w, score }; saveBR(); }
-  function brCanClear(R, r, m) { return r === R.length - 1 || !BR.res[R[r + 1][m >> 1].key]; }
+  function brCanClear(R, r, m) { return BR.type === 'rot' || r === R.length - 1 || !BR.res[R[r + 1][m >> 1].key]; }
   function brUndoResult(bm) {
     if (!BR || !BR.res[bm.r + '-' + bm.m]) return;
-    if (brCanClear(brRounds(BR), bm.r, bm.m)) { delete BR.res[bm.r + '-' + bm.m]; saveBR(); }
+    if (BR.type === 'rot' || brCanClear(brRounds(BR), bm.r, bm.m)) { delete BR.res[bm.r + '-' + bm.m]; saveBR(); }
   }
   function brWinInfo(bm, w) {
     if (!BR) return null;
+    if (BR.type === 'rot') {
+      const S = rotStandings(BR), over = Object.keys(BR.res).length === rotTotal(BR);
+      let next = null;
+      BR.rounds.some((rd, r) => rd.matches.some((mt, m) => !BR.res[r + '-' + m] && (next = mt)));
+      return { eyebrow: over ? 'Change Partner 結束' : '第 ' + (bm.r + 1) + ' 輪勝出',
+        html: (over ? '<div>冠軍：<b>' + esc(S[0].name) + '</b>（' + S[0].w + ' 勝，淨分 ' + (S[0].pf - S[0].pa) + '）</div>'
+                    : '<div>目前第一名：<b>' + esc(S[0].name) + '</b>（' + S[0].w + ' 勝）</div>') +
+              (next ? '<div>下一場：' + esc(rotTeam(BR, next[0])) + ' 對 ' + esc(rotTeam(BR, next[1])) + '</div>' : '') };
+    }
     const R = brRounds(BR), last = bm.r === R.length - 1;
     if (last) return { eyebrow: '淘汰賽冠軍', html: '<div><b>' + esc(teamName(w)) + '</b> 拿下「' + esc(BR.name) + '」冠軍！</div>' };
     const nx = R[bm.r + 1][bm.m >> 1], opp = (bm.m & 1) ? nx.a : nx.b;
@@ -1594,10 +1708,11 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   function renderBracket() {
     const setup = $('#bSetup'), view = $('#bView');
     if (!BR) {
-      $('#bTitle').textContent = '建立淘汰賽程'; $('#bSub').textContent = '輸入名單，系統自動抽籤排出對戰表';
+      $('#bTitle').textContent = '建立賽程'; $('#bSub').textContent = '輸入名單，系統自動排出對戰表';
       $('#bNew').hidden = true; $('#bCancel').hidden = true; setup.hidden = false; view.innerHTML = ''; syncBSetup(); return;
     }
     $('#bNew').hidden = false; setup.hidden = true;
+    if (BR.type === 'rot') return renderRotation();
     const R = brRounds(BR), fin = R[R.length - 1][0];
     $('#bTitle').textContent = BR.name;
     $('#bSub').textContent = (BR.doubles ? '雙打' : '單打') + '・每場' + (BR.fmt === 'tb10' ? '搶十' : '搶七') + '・' + BR.entries.length + (BR.doubles ? ' 隊' : ' 人') + '・' + roundName(R[0].length) + '開始';
@@ -1629,17 +1744,38 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     view.innerHTML = html + '</div>';
   }
   function syncBSetup() {
-    const d = $('#bSetup').querySelector('input[name="bmode"]:checked').value === 'd';
+    const f = $('#bSetup'), rot = f.querySelector('input[name="btype"]:checked').value === 'rot';
+    $('#bModeField').hidden = rot; $('#bRotNote').hidden = !rot; $('#bRoundsField').hidden = !rot;
+    $('#bShuffleLab').textContent = rot ? '隨機打亂名單（不勾則照名單順序排）' : '隨機抽籤（不勾則照名單順序當種子排位）';
+    if (rot) {
+      $('#bEntriesLab').textContent = '參賽選手（每行一位，4～16 位，建議 8 位）';
+      $('#bEntries').placeholder = '王小明\n李小華\n陳大文\n林美美\n張阿三\n黃小球\n吳小網\n周大拍';
+      const n = $('#bEntries').value.split('\n').map(x => x.trim()).filter(Boolean).length, full = n >= 4 ? rotFull(n) : 7;
+      const sel = $('#bRounds'), keep = +sel.value;
+      sel.innerHTML = Array.from({ length: Math.max(full, 1) }, (_, i) => i + 1).reverse()
+        .map(k => '<option value="' + k + '">' + k + ' 輪' + (k === full ? '（完整：每人和每位選手都搭檔過）' : '') + '</option>').join('');
+      sel.value = keep && keep <= full ? keep : full;
+      return;
+    }
+    const d = f.querySelector('input[name="bmode"]:checked').value === 'd';
     $('#bEntriesLab').textContent = d ? '參賽隊伍（每行一隊，兩人用 / 分隔，2～32 隊）' : '參賽名單（每行一位，2～32 位）';
     $('#bEntries').placeholder = d ? '王小明 / 李小華\n陳大文 / 林美美\n張三 / 李四\n…' : '王小明\n李小華\n陳大文\n林美美\n…';
   }
-  $('#bSetup').addEventListener('change', e => { if (e.target.name === 'bmode') syncBSetup(); });
+  $('#bSetup').addEventListener('change', e => { if (e.target.name === 'bmode' || e.target.name === 'btype') syncBSetup(); });
+  $('#bEntries').addEventListener('input', () => { if ($('#bSetup').querySelector('input[name="btype"]:checked').value === 'rot') syncBSetup(); });
   $('#bSetup').addEventListener('submit', e => {
     e.preventDefault();
     const f = $('#bSetup'), d = f.querySelector('input[name="bmode"]:checked').value === 'd';
     const list = $('#bEntries').value.split('\n').map(x => x.trim()).filter(Boolean);
     const err = $('#bErr'); err.hidden = true;
     const fail = msg => { err.textContent = msg; err.hidden = false; };
+    if (f.querySelector('input[name="btype"]:checked').value === 'rot') {
+      if (list.length < 4) return fail('Change Partner 至少要 4 位選手。');
+      if (list.length > 16) return fail('Change Partner 最多 16 位，目前有 ' + list.length + ' 位。');
+      if (new Set(list).size !== list.length) return fail('名單裡有重複的名字，請修改後再試。');
+      BR = makeRotation($('#bName').value.trim() || 'Change Partner', list, f.querySelector('input[name="bfmt"]:checked').value, $('#bShuffle').checked, +$('#bRounds').value || rotFull(list.length));
+      saveBR(); ctx(); sfx.tossWin(); renderBracket(); return;
+    }
     if (list.length < 2) return fail('至少要 2 ' + (d ? '隊' : '位') + '才能排賽程。');
     if (list.length > 32) return fail('最多 32 ' + (d ? '隊' : '位') + '，目前有 ' + list.length + '。');
     if (new Set(list).size !== list.length) return fail('名單裡有重複的名字，請修改後再試。');
@@ -1649,6 +1785,13 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   });
   function openBracket() { stopDemo(); for (const m of ['#homeModal', '#setupModal', '#winModal', '#tossModal']) $(m).hidden = true; stopConfetti(); renderBracket(); bracketModal.hidden = false; }
   function playBracketMatch(r, m) {
+    if (BR.type === 'rot') {
+      const mt = BR.rounds[r].matches[m];
+      st.cfg.mode = 'tb'; st.cfg.tbFormat = BR.fmt; st.cfg.doubles = true;
+      st.names = mt.map(team => team.map(i => BR.entries[i])); st.avatar = [null, null];
+      st.pts = []; st.t0 = null; st.t1 = null; st.tossed = false; st.bracketMatch = { r, m };
+      save(); bracketModal.hidden = true; ctx(); render(); openToss(); return;
+    }
     const x = brRounds(BR)[r][m];
     st.cfg.mode = 'tb'; st.cfg.tbFormat = BR.fmt; st.cfg.doubles = BR.doubles;
     st.names = [splitTeam(BR.entries[x.a]), splitTeam(BR.entries[x.b])]; st.avatar = [null, null];
@@ -1667,6 +1810,8 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     if (Date.now() - bNewArmed > 4000) { bNewArmed = Date.now(); b.textContent = '再按一次清除賽程'; setTimeout(() => { b.textContent = '重新建立'; }, 4000); return; }
     bNewArmed = 0; b.textContent = '重新建立';
     $('#bName').value = BR.name; $('#bEntries').value = BR.entries.join('\n');
+    $('#bSetup').querySelector('input[name="btype"][value="' + (BR.type === 'rot' ? 'rot' : 'ko') + '"]').checked = true;
+    $('#bSetup').querySelector('input[name="bmode"][value="' + (BR.doubles ? 'd' : 's') + '"]').checked = true;
     BR = null; saveBR(); renderBracket(); $('#bCancel').hidden = true;
   });
   $('#bCancel').addEventListener('click', () => renderBracket());
@@ -1674,6 +1819,12 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   $('#winBracket').addEventListener('click', () => openBracket());
   function homeBracketCard() {
     if (!BR) { $('#homeBrIco').innerHTML = '8<small>強</small>'; $('#homeBracket').textContent = '建立賽程'; return; }
+    if (BR.type === 'rot') {
+      const done = Object.keys(BR.res).length, total = rotTotal(BR), S = rotStandings(BR);
+      $('#homeBrIco').innerHTML = done + '<small>/ ' + total + ' 場</small>';
+      $('#homeBrTxt').textContent = BR.name + (done === total ? '：冠軍 ' + S[0].name : done ? '：目前第一 ' + S[0].name : '：Change Partner，尚未開打');
+      $('#homeBracket').textContent = '打開賽程表'; return;
+    }
     const R = brRounds(BR), fin = R[R.length - 1][0];
     const done = Object.keys(BR.res).length, total = R.flat().filter(x => !x.bye).length;
     $('#homeBrIco').innerHTML = done + '<small>/ ' + total + ' 場</small>';
