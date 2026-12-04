@@ -696,6 +696,12 @@ textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1
           <label><input type="radio" name="font" value="round">手寫楷體</label>
         </div>
       </div>
+      <div class="field"><span class="legend">得分與獲勝音效（Change Partner 一律用皮克敏）</span>
+        <div class="seg">
+          <label><input type="radio" name="sound" value="tennis">網球擊球聲</label>
+          <label><input type="radio" name="sound" value="pikmin">皮克敏</label>
+        </div>
+      </div>
       <div class="field"><label for="nameSize">名字大小</label><input type="range" id="nameSize" min="0.7" max="1.6" step="0.05"></div>
       <div class="field"><label for="scoreSize">分數大小</label><input type="range" id="scoreSize" min="0.6" max="1.3" step="0.05"></div>
       <div class="field"><span class="legend">配色（可配合你的網站）</span>
@@ -906,7 +912,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     return ac;
   }
   // Optional sound files placed next to the page in sounds/. When a file is missing, the built-in synth sound is used.
-  const CLIPS = { tick: 'sounds/timer-tick.mp3', minute: 'sounds/timer-minute.mp3', hurry: 'sounds/timer-hurry.mp3', end: 'sounds/timer-end.mp3' };
+  const CLIPS = { win: 'sounds/point-win.mp3', tick: 'sounds/timer-tick.mp3', minute: 'sounds/timer-minute.mp3', hurry: 'sounds/timer-hurry.mp3', end: 'sounds/timer-end.mp3' };
   // Files are downloaded as soon as the page opens (no tap needed), then decoded once audio is allowed.
   // A failed download is retried on the next tap instead of being given up for good.
   const clipBuf = {}, clipBytes = {}, clipBusy = {}, clipMissing = {};
@@ -944,6 +950,8 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     src.buffer = clipBuf[k]; src.playbackRate.value = rate; g.gain.value = vol;
     src.connect(g).connect(out); src.start(); return true;
   }
+  // Pikmin sound set: always in Change Partner matches, or everywhere when chosen in Settings → Appearance.
+  const pikmin = () => st.cfg.soundTheme === 'pikmin' || !!(st.bracketMatch && typeof BR !== 'undefined' && BR && BR.type === 'rot');
   const on = () => { const a = ctx(); return a && !st.muted ? a : null; };
   function env(a, t, peak, attack, decay, dest = out) {
     const g = a.createGain();
@@ -1020,11 +1028,12 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     });
   }
   const sfx = {
-    point() { hit(0); bounce(.27); },
-    game() { hit(0); bounce(.27); tone(988, .45, .3, 'sine', .05); tone(1319, .56, .4, 'sine', .05); },
-    change() { hit(0); bounce(.27); [784, 988, 1175, 1568].forEach((f, i) => tone(f, .45 + i * .11, .35, 'sine', .06)); },
-    set() { hit(0); bounce(.27); crowd(.35, 2.4, .3); },
+    point() { if (pikmin() && playClip('tick', 1, .9)) return; hit(0); bounce(.27); },
+    game() { if (pikmin() && playClip('minute', 1, .85)) return; hit(0); bounce(.27); tone(988, .45, .3, 'sine', .05); tone(1319, .56, .4, 'sine', .05); },
+    change() { if (pikmin() && playClip('hurry', 1, .85)) return; hit(0); bounce(.27); [784, 988, 1175, 1568].forEach((f, i) => tone(f, .45 + i * .11, .35, 'sine', .06)); },
+    set() { if (pikmin() && playClip('minute', 1, .9)) return; hit(0); bounce(.27); crowd(.35, 2.4, .3); },
     win() {
+      if (pikmin() && playClip('win', 1, .95)) return;
       hit(0, 1.1); bounce(.27);
       crowd(.3, 5, .55);
       [[523, 0], [659, .14], [784, .28], [1047, .42], [784, .62], [1047, .76]].forEach(([f, d], i) => tone(f, .6 + d, i === 5 ? 1 : .24, 'triangle', .05));
@@ -1370,7 +1379,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     stopDemo(); returnHome = fromHome; $('#homeModal').hidden = true;
     const c = st.cfg;
     setRadio('format', c.matchFormat); setRadio('mode', c.doubles ? 'd' : 's'); setRadio('deuce', c.noAd ? 'noad' : 'ad'); setRadio('final', c.final);
-    setRadio('surface', c.surface); setRadio('font', c.font);
+    setRadio('surface', c.surface); setRadio('font', c.font); setRadio('sound', c.soundTheme || 'tennis');
     $('#nameSize').value = c.nameSize; $('#scoreSize').value = c.scoreSize;
     $('#accent').value = c.accent; $('#cardColor').value = c.card; $('#showTimer').checked = c.showTimer;
     for (const t of [0, 1]) for (const k of [0, 1]) $('#n' + t + k).value = st.names[t][k];
@@ -1400,7 +1409,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   }
   const lookInputs = () => {
     const c = st.cfg;
-    c.surface = radio('surface'); c.font = radio('font');
+    c.surface = radio('surface'); c.font = radio('font'); const snd = radio('sound'); if (snd && snd !== c.soundTheme) { c.soundTheme = snd; setTimeout(() => sfx.point(), 0); }
     c.nameSize = +$('#nameSize').value; c.scoreSize = +$('#scoreSize').value;
     c.accent = $('#accent').value; c.card = $('#cardColor').value; c.showTimer = $('#showTimer').checked;
     applyTheme(); save(); render();
@@ -1598,8 +1607,9 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   }
   /* Rotating partners (doubles): every round new partners and new opponents. */
   // 8 players: perfect schedule, each pair partners exactly once and faces each other exactly twice over 7 rounds.
-  const WH8 = [[[[0,1],[2,3]],[[4,5],[6,7]]],[[[0,2],[4,6]],[[1,3],[5,7]]],[[[0,3],[4,7]],[[1,2],[5,6]]],[[[0,4],[1,5]],[[2,6],[3,7]]],
-               [[[0,5],[2,7]],[[1,4],[3,6]]],[[[0,6],[3,5]],[[1,7],[2,4]]],[[[0,7],[1,6]],[[2,5],[3,4]]]];
+  // Rounds are ordered so that nobody faces the same person in two consecutive rounds; no opposing team ever repeats.
+  const WH8 = [[[[0,1],[2,3]],[[4,5],[6,7]]],[[[0,2],[4,6]],[[1,3],[5,7]]],[[[0,4],[1,5]],[[2,6],[3,7]]],[[[0,3],[4,7]],[[1,2],[5,6]]],
+               [[[0,6],[3,5]],[[1,7],[2,4]]],[[[0,5],[2,7]],[[1,4],[3,6]]],[[[0,7],[1,6]],[[2,5],[3,4]]]];
   const rotFull = n => n === 8 ? 7 : (n % 2 ? n : n - 1);
   function makeRotation(name, entries, fmtv, shuffle, rounds) {
     const list = entries.slice();
