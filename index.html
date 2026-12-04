@@ -519,7 +519,7 @@ textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1
       <div class="mode">
         <div class="ico" id="homeBrIco">8<small>強</small></div>
         <h3>賽程安排</h3>
-        <p id="homeBrTxt">Change Partner：每輪換隊友、換對手的雙打積分賽；也能排淘汰賽。每場打搶七。</p>
+        <p id="homeBrTxt">Super Round：每輪換隊友、換對手的雙打積分賽；也能排淘汰賽。每場打搶七。</p>
         <button class="btn primary go" type="button" id="homeBracket">打開賽程表</button>
       </div>
     </div>
@@ -566,7 +566,7 @@ textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1
       <div class="field"><label for="bName">賽事名稱</label><input type="text" id="bName" maxlength="30" placeholder="例如：12 月搶七挑戰賽"></div>
       <div class="field"><span class="legend">賽程方式</span>
         <div class="seg">
-          <label><input type="radio" name="btype" value="rot" checked>Change Partner（雙打）</label>
+          <label><input type="radio" name="btype" value="rot" checked>Super Round（雙打）</label>
           <label><input type="radio" name="btype" value="ko">淘汰賽</label>
         </div>
       </div>
@@ -696,7 +696,7 @@ textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1
           <label><input type="radio" name="font" value="round">手寫楷體</label>
         </div>
       </div>
-      <div class="field"><span class="legend">得分與獲勝音效（Change Partner 一律用皮克敏）</span>
+      <div class="field"><span class="legend">得分與獲勝音效（Super Round 一律用皮克敏）</span>
         <div class="seg">
           <label><input type="radio" name="sound" value="tennis">網球擊球聲</label>
           <label><input type="radio" name="sound" value="pikmin">皮克敏</label>
@@ -950,7 +950,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     src.buffer = clipBuf[k]; src.playbackRate.value = rate; g.gain.value = vol;
     src.connect(g).connect(out); src.start(); return true;
   }
-  // Pikmin sound set: always in Change Partner matches, or everywhere when chosen in Settings → Appearance.
+  // Pikmin sound set: always in Super Round matches, or everywhere when chosen in Settings → Appearance.
   const pikmin = () => st.cfg.soundTheme === 'pikmin' || !!(st.bracketMatch && typeof BR !== 'undefined' && BR && BR.type === 'rot');
   const on = () => { const a = ctx(); return a && !st.muted ? a : null; };
   function env(a, t, peak, attack, decay, dest = out) {
@@ -1664,12 +1664,12 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   function renderRotation() {
     const B = BR, S = rotStandings(B), done = Object.keys(B.res).length, total = rotTotal(B), over = done === total;
     $('#bTitle').textContent = B.name;
-    $('#bSub').textContent = 'Change Partner・每場' + (B.fmt === 'tb10' ? '搶十' : '搶七') + '・' + B.entries.length + ' 人・' + B.rounds.length + ' 輪・已完成 ' + done + '／' + total + ' 場';
+    $('#bSub').textContent = 'Super Round・每場' + (B.fmt === 'tb10' ? '搶十' : '搶七') + '・' + B.entries.length + ' 人・' + B.rounds.length + ' 輪・已完成 ' + done + '／' + total + ' 場';
     const live = st.bracketMatch && st.pts.length && sim(st.pts).winner === null ? st.bracketMatch : null;
     let html = '';
     if (live) html += '<div class="bresume"><span>進行中：<b>' + esc(teamName(0)) + '</b> 對 <b>' + esc(teamName(1)) + '</b></span><button class="btn primary" type="button" data-resume="1">繼續這場比賽</button></div>';
     html += '<div class="rot"><div class="stand">' +
-      (over ? '<div class="champ">' + trophySvg + '<span class="eyebrow">Change Partner 冠軍</span><b class="goldtxt">' + esc(S[0].name) + '</b></div>' : '') +
+      (over ? '<div class="champ">' + trophySvg + '<span class="eyebrow">Super Round 冠軍</span><b class="goldtxt">' + esc(S[0].name) + '</b></div>' : '') +
       '<h3>即時排名</h3><table><thead><tr><th>#</th><th>選手</th><th>勝</th><th>負</th><th>得分</th><th>淨分</th></tr></thead><tbody>' +
       S.map((x, n) => '<tr class="' + (n === 0 && done ? 'lead' : '') + '"><td>' + (n + 1) + '</td><td>' + esc(x.name) + '</td><td>' + x.w + '</td><td>' + x.l + '</td><td>' + x.pf + '</td><td>' + (x.pf - x.pa > 0 ? '+' : '') + (x.pf - x.pa) + '</td></tr>').join('') +
       '</tbody></table></div><div class="rounds">';
@@ -1703,7 +1703,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
       const S = rotStandings(BR), over = Object.keys(BR.res).length === rotTotal(BR);
       let next = null;
       BR.rounds.some((rd, r) => rd.matches.some((mt, m) => !BR.res[r + '-' + m] && (next = mt)));
-      return { eyebrow: over ? 'Change Partner 結束' : '第 ' + (bm.r + 1) + ' 輪勝出',
+      return { eyebrow: over ? 'Super Round 結束' : '第 ' + (bm.r + 1) + ' 輪勝出',
         html: (over ? '<div>冠軍：<b>' + esc(S[0].name) + '</b>（' + S[0].w + ' 勝，淨分 ' + (S[0].pf - S[0].pa) + '）</div>'
                     : '<div>目前第一名：<b>' + esc(S[0].name) + '</b>（' + S[0].w + ' 勝）</div>') +
               (next ? '<div>下一場：' + esc(rotTeam(BR, next[0])) + ' 對 ' + esc(rotTeam(BR, next[1])) + '</div>' : '') };
@@ -1780,10 +1780,10 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     const err = $('#bErr'); err.hidden = true;
     const fail = msg => { err.textContent = msg; err.hidden = false; };
     if (f.querySelector('input[name="btype"]:checked').value === 'rot') {
-      if (list.length < 4) return fail('Change Partner 至少要 4 位選手。');
-      if (list.length > 16) return fail('Change Partner 最多 16 位，目前有 ' + list.length + ' 位。');
+      if (list.length < 4) return fail('Super Round 至少要 4 位選手。');
+      if (list.length > 16) return fail('Super Round 最多 16 位，目前有 ' + list.length + ' 位。');
       if (new Set(list).size !== list.length) return fail('名單裡有重複的名字，請修改後再試。');
-      BR = makeRotation($('#bName').value.trim() || 'Change Partner', list, f.querySelector('input[name="bfmt"]:checked').value, $('#bShuffle').checked, +$('#bRounds').value || rotFull(list.length));
+      BR = makeRotation($('#bName').value.trim() || 'Super Round', list, f.querySelector('input[name="bfmt"]:checked').value, $('#bShuffle').checked, +$('#bRounds').value || rotFull(list.length));
       saveBR(); ctx(); sfx.tossWin(); renderBracket(); return;
     }
     if (list.length < 2) return fail('至少要 2 ' + (d ? '隊' : '位') + '才能排賽程。');
@@ -1832,7 +1832,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
     if (BR.type === 'rot') {
       const done = Object.keys(BR.res).length, total = rotTotal(BR), S = rotStandings(BR);
       $('#homeBrIco').innerHTML = done + '<small>/ ' + total + ' 場</small>';
-      $('#homeBrTxt').textContent = BR.name + (done === total ? '：冠軍 ' + S[0].name : done ? '：目前第一 ' + S[0].name : '：Change Partner，尚未開打');
+      $('#homeBrTxt').textContent = BR.name + (done === total ? '：冠軍 ' + S[0].name : done ? '：目前第一 ' + S[0].name : '：Super Round，尚未開打');
       $('#homeBracket').textContent = '打開賽程表'; return;
     }
     const R = brRounds(BR), fin = R[R.length - 1][0];

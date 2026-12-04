@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on first visit; fonts are cached as they load.
-const CACHE = 'tennis-scoreboard-v10';
+const CACHE = 'tennis-scoreboard-v11';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'sounds/timer-tick.mp3', 'sounds/timer-minute.mp3', 'sounds/timer-hurry.mp3', 'sounds/point-win.mp3'];
 
 self.addEventListener('install', e => {
